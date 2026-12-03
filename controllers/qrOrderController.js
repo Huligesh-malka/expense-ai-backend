@@ -1055,6 +1055,8 @@ exports.createQROrder = async (req, res) => {
 
         const orderNo =
             generateOrderNumber();
+        const trackingToken = 
+            generateToken();
 
 
         // --------------------------------------------------------

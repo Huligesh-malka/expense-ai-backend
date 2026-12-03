@@ -10,7 +10,7 @@ const businessMiddleware = require("../middleware/businessMiddleware");
 // CREATE PURCHASE
 // =====================================
 router.post(
-    "/",
+    "/",    
     authMiddleware,
     businessMiddleware,
     purchaseController.createPurchase

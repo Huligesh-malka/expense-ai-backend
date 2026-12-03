@@ -1,36 +1,24 @@
+
 const express = require("express");
 
 const router = express.Router();
 
 const qrOrderController = require("../controllers/qrOrderController");
 
-
-// ===============================================
-// MIDDLEWARE
-// ===============================================
-
-const authMiddleware =
-    require("../middleware/auth");
-
-const businessMiddleware =
-    require("../middleware/businessMiddleware");
-
+// Middleware
+const authMiddleware = require("../middleware/auth");
+const businessMiddleware = require("../middleware/businessMiddleware");
 
 // ======================================================
 // PUBLIC CUSTOMER ROUTES
+// No login required
 // ======================================================
 
-// IMPORTANT:
-// These routes do NOT require login.
-//
-// Customer scans QR → opens menu
-// Customer does not have JWT.
-
+// Customer scans QR and views menu
 router.get(
     "/public/:token/menu",
     qrOrderController.getPublicMenu
 );
-
 
 // Customer places order
 router.post(
@@ -38,32 +26,21 @@ router.post(
     qrOrderController.createQROrder
 );
 
+// Customer retrieves their order after refresh
+router.get(
+    "/public/order/:trackingToken",
+    qrOrderController.getPublicQROrder
+);
 
 // ======================================================
 // OWNER ROUTES
-// ======================================================
-//
-// BOTH middleware are required:
-//
-// 1. authMiddleware
-//      ↓
-//    verifies JWT
-//      ↓
-//    req.user
-//
-// 2. businessMiddleware
-//      ↓
-//    finds owner's business
-//      ↓
-//    req.businessId
-//
+// Login and business authentication required
 // ======================================================
 
 router.use(
     authMiddleware,
     businessMiddleware
 );
-
 
 // ======================================================
 // QR
@@ -79,9 +56,8 @@ router.put(
     qrOrderController.updateQRStatus
 );
 
-
 // ======================================================
-// TABLES
+// TABLES - LEGACY
 // ======================================================
 
 router.post(
@@ -104,9 +80,8 @@ router.delete(
     qrOrderController.deleteTable
 );
 
-
 // ======================================================
-// QR ORDERS
+// OWNER QR ORDERS
 // ======================================================
 
 router.get(
@@ -128,6 +103,5 @@ router.put(
     "/orders/:id/payment",
     qrOrderController.updateQRPayment
 );
-
 
 module.exports = router;
