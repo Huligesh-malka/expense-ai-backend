@@ -7,6 +7,8 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 
 const app = express();
+// Trust Render's reverse proxy
+app.set("trust proxy", 1);
 
 
 // =====================================
