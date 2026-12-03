@@ -1,35 +1,34 @@
+
 const jwt = require("jsonwebtoken");
 const {
     logSecurityEvent
 } = require("./securityLogger");
-
 
 // =====================================
 // AUTHENTICATION MIDDLEWARE
 // =====================================
 
 module.exports = async (req, res, next) => {
-
     try {
+        // Check JWT secret configuration
+        if (!process.env.JWT_SECRET) {
+            console.error("JWT_SECRET is missing");
 
-        // =====================================
-        // AUTHORIZATION HEADER
-        // =====================================
+            return res.status(500).json({
+                success: false,
+                message: "Authentication service unavailable"
+            });
+        }
 
-        const authHeader =
-            req.header("Authorization");
+        // Get authorization header
+        const authHeader = req.header("Authorization");
 
-
-        if (!authHeader) {
-
+        if (!authHeader || !authHeader.startsWith("Bearer ")) {
             await logSecurityEvent({
                 req,
-                eventType: "MISSING_AUTH_TOKEN",
-                severity: "low",
-                statusCode: 401,
-                details: {
-                    reason: "Authorization header missing"
-                }
+                eventType: "MISSING_OR_INVALID_AUTH_TOKEN",
+                severity: "medium",
+                statusCode: 401
             });
 
             return res.status(401).json({
@@ -38,84 +37,36 @@ module.exports = async (req, res, next) => {
             });
         }
 
-
-        // =====================================
-        // BEARER FORMAT
-        // =====================================
-
-        if (!authHeader.startsWith("Bearer ")) {
-
-            await logSecurityEvent({
-                req,
-                eventType: "INVALID_AUTH_FORMAT",
-                severity: "medium",
-                statusCode: 401,
-                details: {
-                    reason: "Invalid Bearer authorization format"
-                }
-            });
-
-            return res.status(401).json({
-                success: false,
-                message: "Invalid authorization format"
-            });
-        }
-
-
-        // =====================================
-        // EXTRACT TOKEN
-        // =====================================
-
-        const token =
-            authHeader.substring(7).trim();
-
+        // Extract token
+        const token = authHeader.substring(7).trim();
 
         if (!token) {
-
-            await logSecurityEvent({
-                req,
-                eventType: "EMPTY_AUTH_TOKEN",
-                severity: "medium",
-                statusCode: 401,
-                details: {
-                    reason: "Empty authentication token"
-                }
-            });
-
             return res.status(401).json({
                 success: false,
                 message: "Authentication token missing"
             });
         }
 
-
-        // =====================================
-        // VERIFY JWT
-        // =====================================
-
+        // Verify JWT
         const verified = jwt.verify(
             token,
-            process.env.JWT_SECRET
+            process.env.JWT_SECRET,
+            {
+                algorithms: ["HS256"]
+            }
         );
 
-
-        // =====================================
-        // VALIDATE PAYLOAD
-        // =====================================
-
+        // Validate user ID
         if (
             !verified ||
-            !verified.id
+            !Number.isSafeInteger(Number(verified.id)) ||
+            Number(verified.id) <= 0
         ) {
-
             await logSecurityEvent({
                 req,
                 eventType: "INVALID_AUTH_PAYLOAD",
                 severity: "high",
-                statusCode: 401,
-                details: {
-                    reason: "JWT user ID missing"
-                }
+                statusCode: 401
             });
 
             return res.status(401).json({
@@ -124,44 +75,29 @@ module.exports = async (req, res, next) => {
             });
         }
 
-
-        // =====================================
-        // ONLY TRUST USER ID
-        // =====================================
-
+        // Trust only verified user ID
         req.user = {
-            id: verified.id
+            id: Number(verified.id)
         };
 
-
-        // =====================================
-        // CONTINUE
-        // =====================================
-
-        next();
+        return next();
 
     } catch (err) {
+        console.error("Authentication Error:", err.message);
 
-        console.error(
-            "Authentication Error:",
-            err.message
-        );
-
-
-        // =====================================
-        // INVALID / EXPIRED TOKEN
-        // =====================================
-
-        await logSecurityEvent({
-            req,
-            eventType: "INVALID_AUTH_TOKEN",
-            severity: "medium",
-            statusCode: 401,
-            details: {
-                reason: err.name || "JWT verification failed"
-            }
-        });
-
+        try {
+            await logSecurityEvent({
+                req,
+                eventType: "INVALID_AUTH_TOKEN",
+                severity: "medium",
+                statusCode: 401,
+                details: {
+                    reason: err.name || "JWT verification failed"
+                }
+            });
+        } catch (logError) {
+            console.error("Security logging failed:", logError.message);
+        }
 
         return res.status(401).json({
             success: false,

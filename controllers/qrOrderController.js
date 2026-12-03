@@ -2275,3 +2275,84 @@ exports.updateQRPayment = async (
         connection.release();
     }
 };
+
+
+// ============================================================
+// PUBLIC - GET QR ORDER BY TRACKING TOKEN
+// CUSTOMER CAN CHECK ORDER AFTER PAGE REFRESH
+// ============================================================
+
+exports.getPublicQROrder = async (req, res) => {
+    try {
+        const { trackingToken } = req.params;
+
+        if (!trackingToken) {
+            return res.status(400).json({
+                success: false,
+                message: "Tracking token is required"
+            });
+        }
+
+        const [orders] = await db.query(
+            `
+            SELECT
+                id,
+                order_no,
+                customer_name,
+                subtotal,
+                discount,
+                tax,
+                total_amount,
+                order_status,
+                payment_status,
+                created_at
+            FROM qr_orders
+            WHERE tracking_token = ?
+            LIMIT 1
+            `,
+            [trackingToken]
+        );
+
+        if (orders.length === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "Order not found"
+            });
+        }
+
+        const order = orders[0];
+
+        const [items] = await db.query(
+            `
+            SELECT
+                product_name,
+                quantity,
+                unit,
+                unit_price,
+                tax_rate,
+                tax_amount,
+                total
+            FROM qr_order_items
+            WHERE order_id = ?
+            ORDER BY id ASC
+            `,
+            [order.id]
+        );
+
+        return res.json({
+            success: true,
+            data: {
+                ...order,
+                items
+            }
+        });
+
+    } catch (err) {
+        console.error("Get Public QR Order Error:", err);
+
+        return res.status(500).json({
+            success: false,
+            message: "Failed to retrieve order"
+        });
+    }
+};
